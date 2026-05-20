@@ -305,5 +305,5 @@ idf.py monitor
 ---
 
 # Autor
-
+Marcos Vinicius França Nunes
 Projeto desenvolvido para fins acadêmicos na disciplina de Sistemas de Tempo Real.
