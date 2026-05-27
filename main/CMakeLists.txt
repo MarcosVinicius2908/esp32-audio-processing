@@ -16,5 +16,5 @@ idf_component_register(
         esp_driver_i2s
 
     REQUIRES
-        espressif__esp-dsp esp_system
+        espressif__esp-dsp esp_system esp_timer
 )

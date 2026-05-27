@@ -3,6 +3,12 @@
 
 #include <stdint.h>
 
-void process_audio_block(int16_t *input);
+void run_frame_0(int16_t *input);
+
+void run_frame_1(void);
+
+void run_frame_2(void);
+
+void run_frame_3(void);
 
 #endif

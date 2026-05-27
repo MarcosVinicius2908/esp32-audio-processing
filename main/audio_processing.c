@@ -2,19 +2,40 @@
 #include <stdbool.h>
 
 #include "audio_processing.h"
-#include "config.h"
 
+#include "config.h"
 #include "fir.h"
 #include "circular_buffer.h"
 #include "fft_processing.h"
 #include "note_detection.h"
-#include "pingpong.h"
-#include <stdio.h>
-#include "esp_task_wdt.h"
 
-CircularBuffer cb;
+#include "esp_timer.h"
+
+// ======================================
+// BUFFER CIRCULAR
+// ======================================
+
+static CircularBuffer cb;
+
+// ======================================
+// VARIÁVEIS GLOBAIS ENTRE FRAMES
+// ======================================
+
+static float filtered[BUFFER_SIZE];
+
+static float energy = 0;
+
+static bool event_detected = false;
+
+static float freq = 0;
+
+static float smooth_freq = 0;
 
 static int processed_blocks = 0;
+
+// ======================================
+// FUNÇÕES INTERNAS
+// ======================================
 
 static float calculate_energy(
     float *block,
@@ -34,80 +55,70 @@ static void detect_event(
     float energy,
     float threshold)
 {
-    if (energy > threshold)
-    {
-        printf("*** EVENTO DETECTADO ***\n");
-    }
+    event_detected =
+        (energy > threshold);
 }
 
-void process_audio_block(int16_t *input)
+// ======================================
+// FRAME 0
+// FIR
+// ======================================
+
+void run_frame_0(int16_t *input)
 {
-    static float filtered[BUFFER_SIZE];
-
-    // =========================
-    // FIR
-    // =========================
-
     apply_fir(
         input,
         filtered);
+}
 
-    // =========================
-    // ENERGIA
-    // =========================
+// ======================================
+// FRAME 1
+// ENERGIA + EVENTO
+// ======================================
 
-    float energy =
+void run_frame_1(void)
+{
+    energy =
         calculate_energy(
             filtered,
             BUFFER_SIZE);
 
-    // =========================
-    // EVENTO
-    // =========================
-
-    bool event_detected =
-        (energy > EVENT_THRESHOLD);
-
     detect_event(
         energy,
         EVENT_THRESHOLD);
+}
 
-    // =========================
-    // FFT
-    // =========================
+// ======================================
+// FRAME 2
+// FFT
+// ======================================
 
-    float freq =
+void run_frame_2(void)
+{
+    freq =
         process_fft(filtered);
+}
 
-    // =========================
-    // MÉDIA MÓVEL
-    // =========================
+// ======================================
+// FRAME 3
+// MÉDIA + NOTA + PRINT
+// ======================================
 
+void run_frame_3(void)
+{
     add_frequency(
         &cb,
         freq);
 
-    float smooth_freq =
+    smooth_freq =
         moving_average(&cb);
-
-    // =========================
-    // NOTA MUSICAL
-    // =========================
 
     detect_note(
         smooth_freq);
 
-    // =========================
-    // TEMPO
-    // =========================
-
     float current_time =
         processed_blocks *
         ((float)BUFFER_SIZE / SAMPLE_RATE);
-
-    // =========================
-    // PRINT
-    // =========================
 
     if (event_detected)
     {
